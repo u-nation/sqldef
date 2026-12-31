@@ -645,6 +645,34 @@ func TestCurrentUserInDefaultExpression(t *testing.T) {
 	}
 }
 
+func TestValueKeywordInDefaultExpression(t *testing.T) {
+	for _, keyword := range []string{"session_user", "current_role", "user", "current_catalog", "system_user"} {
+		sql := "CREATE TABLE test (id int primary key, created_by text default " + keyword + " not null)"
+
+		statement, err := ParseDDL(sql, ParserModePostgres)
+		if err != nil {
+			t.Fatalf("failed to parse %s default expression: %v", keyword, err)
+		}
+
+		got := String(statement)
+		if !strings.Contains(got, "default("+keyword+")") {
+			t.Fatalf("unexpected normalized SQL:\n%s", got)
+		}
+	}
+
+	for _, sql := range []string{
+		"CREATE TABLE test (id int primary key, created_by text default other_column)",
+		`CREATE TABLE test (id int primary key, created_by text default "session_user")`,
+	} {
+		if _, err := ParseDDL(sql, ParserModePostgres); err == nil {
+			t.Fatalf("expected a syntax error: %s", sql)
+		}
+	}
+	if _, err := ParseDDL("CREATE TABLE test (id int primary key, created_by text default session_user)", ParserModeMysql); err == nil {
+		t.Fatal("expected a syntax error in MySQL")
+	}
+}
+
 func TestTypecastTimestampWithTimeZonePreserved(t *testing.T) {
 	// Regression: a cast to timestamp(p)/time(p) with time zone must keep the
 	// time zone modifier when re-serialized. Dropping it turns the cast into a
