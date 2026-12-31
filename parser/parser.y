@@ -172,6 +172,16 @@ func newInlineUnique(name Ident, opts ConstraintOptions) *IndexDefinition {
   }
 }
 
+// newValueKeywordDefault reads a name without parentheses as a column default. PostgreSQL takes
+// only the keywords that call a function, such as session_user. They arrive as identifiers, as the
+// parser reads them as column names.
+func newValueKeywordDefault(mode ParserMode, name Ident) (*ColName, error) {
+  if mode != ParserModePostgres || name.Quoted || !IsPostgresValueKeyword(strings.ToLower(name.Name)) {
+    return nil, fmt.Errorf("syntax error around '%s'", name.Name)
+  }
+  return &ColName{Name: name}, nil
+}
+
 // newSetColumnStatistics builds ALTER TABLE ... ALTER COLUMN ... SET STATISTICS, which only
 // PostgreSQL has. STATISTICS arrives as an identifier instead of a keyword token, so that a
 // table or a column can still be named statistics.
@@ -4628,6 +4638,22 @@ current_user_default:
 | CURRENT_USER TYPECAST simple_convert_type array_opt
   {
     $$ = &CastExpr{Expr: &ColName{Name: NewIdent($1, false)}, Type: arrayCastType($3, $4)}
+  }
+| sql_id
+  {
+    expr, err := newValueKeywordDefault(yylex.(*Tokenizer).mode, $1)
+    if err != nil {
+      return abortParse(yylex, err.Error())
+    }
+    $$ = expr
+  }
+| sql_id TYPECAST simple_convert_type array_opt
+  {
+    expr, err := newValueKeywordDefault(yylex.(*Tokenizer).mode, $1)
+    if err != nil {
+      return abortParse(yylex, err.Error())
+    }
+    $$ = &CastExpr{Expr: expr, Type: arrayCastType($3, $4)}
   }
 
 // Shared leaf so the supported <type> '<value>' forms can't drift between the

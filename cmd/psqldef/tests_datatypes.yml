@@ -41,6 +41,26 @@ CreateTableWithDefaultCurrentUser:
   down: |
     ALTER TABLE public.test ALTER COLUMN created_by DROP DEFAULT;
     ALTER TABLE public.test ALTER COLUMN updated_by DROP DEFAULT;
+CreateTableWithDefaultSessionUser:
+  legacy_ignore_quotes: false
+  current: |
+    CREATE TABLE test (
+      id int PRIMARY KEY,
+      created_by text NOT NULL,
+      updated_by varchar(63)
+    );
+  desired: |
+    CREATE TABLE test (
+      id int PRIMARY KEY,
+      created_by text NOT NULL DEFAULT session_user,
+      updated_by varchar(63) DEFAULT session_user::text
+    );
+  up: |
+    ALTER TABLE public.test ALTER COLUMN created_by SET DEFAULT session_user;
+    ALTER TABLE public.test ALTER COLUMN updated_by SET DEFAULT session_user;
+  down: |
+    ALTER TABLE public.test ALTER COLUMN created_by DROP DEFAULT;
+    ALTER TABLE public.test ALTER COLUMN updated_by DROP DEFAULT;
 CreateTableWithDefaultContainingQuote:
   current: |
     CREATE TABLE test ();
